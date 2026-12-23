@@ -41,6 +41,9 @@ func (t *CLITranscriber) Transcribe(ctx context.Context, wavPath string) (string
 	// more stable across versions than parsing stdout.
 	outBase := wavPath + ".out"
 	txtPath := outBase + ".txt"
+	// Remove the transcript file on every path, including a failed or
+	// cancelled run that left a partial file behind.
+	defer os.Remove(txtPath)
 
 	cmd := exec.CommandContext(ctx, t.binary(), t.args(wavPath, outBase)...)
 	var stderr bytes.Buffer
@@ -56,7 +59,6 @@ func (t *CLITranscriber) Transcribe(ctx context.Context, wavPath string) (string
 	if err != nil {
 		return "", fmt.Errorf("gowhisper: read transcript: %w", err)
 	}
-	os.Remove(txtPath)
 	return normalizeTranscript(string(data)), nil
 }
 
