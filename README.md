@@ -9,9 +9,9 @@ so they can run in different processes — for example, capture in a foreground
 app that holds the microphone permission, transcribe in a long-lived daemon that
 keeps the model loaded.
 
-The current backends shell out to `ffmpeg` and `whisper-cli`. A CGO-linked
-whisper backend can be added behind the `Transcriber` interface without changing
-callers.
+Recording uses `ffmpeg`. Transcription defaults to `CLITranscriber`, which runs
+`whisper-cli`. The optional `NativeTranscriber` runs whisper.cpp in-process
+with the `whisper_cgo` build tag.
 
 ## Requirements
 
@@ -56,12 +56,24 @@ sample rate, language, threads) with sensible defaults from the constructors.
 Recording stops when the context is cancelled, so an interactive caller can
 start recording on one keypress and stop on the next by cancelling the context.
 
+## Choosing a backend
+
+- **CLI** (`CLITranscriber`) suits one-off or occasional transcription. The
+  pure-Go build needs no CGO. Each call reloads the model, adding
+  latency. Cancelling the context kills the `whisper-cli` process.
+- **Native** (`NativeTranscriber`) suits long-lived daemons. It needs CGO,
+  whisper.cpp headers and libraries, and the `whisper_cgo` build tag. It loads
+  the model once and reuses it. Calls on one transcriber are serialized.
+  Cancelling the context aborts inference through whisper.cpp's abort callback,
+  usually within one compute step. Call `Close` when done.
+
+Both backends return `ctx.Err()` when cancelled.
+
 ## Native backend (CGO)
 
-The default `CLITranscriber` shells out to `whisper-cli`. An optional in-process
-backend links whisper.cpp directly, loading the model once and reusing it across
-calls. It is behind the `whisper_cgo` build tag, so the default build stays
-CGO-free.
+`NativeTranscriber` links whisper.cpp directly. It is behind the `whisper_cgo`
+build tag, so the default build stays CGO-free. Model loading in
+`NewNativeTranscriber` is not cancellable.
 
 ```go
 tr, err := gowhisper.NewNativeTranscriber("/path/to/ggml-base.bin")
