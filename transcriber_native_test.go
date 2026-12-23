@@ -32,20 +32,6 @@ func TestNativeTranscriberCancelledContext(t *testing.T) {
 	}
 }
 
-func TestNativeTranscriberCancelledContextWithModel(t *testing.T) {
-	tr, err := NewNativeTranscriber(nativeTestModel(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tr.Close()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := tr.Transcribe(ctx, "missing.wav"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("Transcribe error = %v, want context.Canceled", err)
-	}
-}
-
 // TestNativeTranscriberIntegration exercises the real CGO path end-to-end: it
 // synthesizes speech with macOS `say`, then transcribes it. Skipped when the
 // model or `say` is unavailable.
