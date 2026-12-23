@@ -35,8 +35,9 @@ import (
 // NativeTranscriber transcribes in-process through CGO bindings to whisper.cpp.
 // NewNativeTranscriber loads the model once for reuse across calls. Model
 // loading is not cancellable. Transcribe checks for cancellation before work
-// starts and whisper.cpp polls during inference, usually aborting within one
-// compute step. A cancelled call returns ctx.Err().
+// starts, and whisper.cpp checks again after each encoder pass and decoder
+// step, so a cancel during inference can wait for a full encoder pass. A
+// cancelled call returns ctx.Err().
 // Build with the "whisper_cgo" tag and link against an installed whisper.cpp.
 type NativeTranscriber struct {
 	Language string
@@ -74,8 +75,10 @@ func (t *NativeTranscriber) Close() {
 }
 
 // Transcribe checks ctx before decoding the WAV, after acquiring the model
-// lock and just before inference. During inference, whisper.cpp polls for
-// cancellation, so aborting takes roughly one compute step. A cancelled call
+// lock and just before inference. During inference, whisper.cpp's abort
+// callback is checked only between graph evaluations (after each encoder pass
+// and each decoder step), so cancellation is not instantaneous: the worst case
+// is one full encoder pass, which can take seconds on CPU. A cancelled call
 // returns ctx.Err(). Later cancellation does not discard a completed transcript.
 func (t *NativeTranscriber) Transcribe(ctx context.Context, wavPath string) (string, error) {
 	if err := ctx.Err(); err != nil {

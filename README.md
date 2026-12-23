@@ -65,7 +65,8 @@ start recording on one keypress and stop on the next by cancelling the context.
   whisper.cpp headers and libraries, and the `whisper_cgo` build tag. It loads
   the model once and reuses it. Calls on one transcriber are serialized.
   Cancelling the context aborts inference through whisper.cpp's abort callback,
-  usually within one compute step. Call `Close` when done.
+  which is checked after each encoder pass and decoder step, so a cancel can
+  wait for one full encoder pass (seconds on CPU). Call `Close` when done.
 
 Both backends return `ctx.Err()` when cancelled.
 
