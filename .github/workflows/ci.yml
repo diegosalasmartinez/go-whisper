@@ -34,9 +34,9 @@ jobs:
       - run: go test ./...
 
   native-macos:
+    # Apple Silicon runner: Homebrew lives under /opt/homebrew, matching the
+    # #cgo paths in transcriber_native.go.
     runs-on: macos-latest
-    # Homebrew packaging changes should not block PRs.
-    continue-on-error: true
     env:
       CGO_ENABLED: "1"
     steps:
@@ -45,6 +45,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: brew install whisper-cpp
+      - run: brew install whisper.cpp
       - run: go vet -tags whisper_cgo ./...
       - run: go test -tags whisper_cgo ./...

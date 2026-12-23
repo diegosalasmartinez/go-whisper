@@ -17,7 +17,7 @@ with the `whisper_cgo` build tag.
 
 - macOS (the recorder uses ffmpeg's `avfoundation` input)
 - `ffmpeg` — `brew install ffmpeg`
-- `whisper.cpp` — `brew install whisper-cpp` (provides `whisper-cli`)
+- `whisper.cpp` — `brew install whisper.cpp` (provides `whisper-cli`)
 - A ggml model, e.g. `ggml-base.bin` from
   [huggingface.co/ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp)
 
@@ -89,10 +89,10 @@ Build and test it with the tag:
 
 ```
 go build -tags whisper_cgo ./...
-go test  -tags whisper_cgo ./...
+go test -tags whisper_cgo ./...
 ```
 
-Requirements: `whisper-cpp` installed with its headers and libraries (Homebrew
+Requirements: `whisper.cpp` installed with its headers and libraries (Homebrew
 provides them under `/opt/homebrew`), and CGO enabled. The `#cgo` directives in
 `transcriber_native.go` point at the Homebrew paths; adjust them for other
 prefixes. On Apple Silicon this requires a native arm64 Go toolchain — an
