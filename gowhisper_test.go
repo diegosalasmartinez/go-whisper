@@ -2,6 +2,8 @@ package gowhisper
 
 import (
 	"context"
+	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -38,6 +40,17 @@ func TestCLITranscriberRequiresModel(t *testing.T) {
 	tr := &CLITranscriber{}
 	if _, err := tr.Transcribe(context.Background(), "/tmp/a.wav"); err == nil {
 		t.Fatal("expected an error when no model is set")
+	}
+}
+
+func TestCLITranscriberCancelledContext(t *testing.T) {
+	tr := NewCLITranscriber("model.bin")
+	tr.Binary = filepath.Join(t.TempDir(), "missing-whisper-cli")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := tr.Transcribe(ctx, "missing.wav"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Transcribe error = %v, want context.Canceled", err)
 	}
 }
 
