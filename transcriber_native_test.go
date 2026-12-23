@@ -4,6 +4,7 @@ package gowhisper
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,14 +12,31 @@ import (
 	"testing"
 )
 
-// TestNativeTranscriberIntegration exercises the real CGO path end-to-end: it
-// synthesizes speech with macOS `say`, then transcribes it. Skipped when the
-// model or `say` is unavailable.
-func TestNativeTranscriberIntegration(t *testing.T) {
+func nativeTestModel(t *testing.T) string {
+	t.Helper()
 	model := filepath.Join(os.Getenv("HOME"), ".whatui", "ggml-base.bin")
 	if _, err := os.Stat(model); err != nil {
 		t.Skip("model not found at ~/.whatui/ggml-base.bin")
 	}
+	return model
+}
+
+func TestNativeTranscriberCancelledContext(t *testing.T) {
+	tr := &NativeTranscriber{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	wav := filepath.Join(t.TempDir(), "missing.wav")
+	if _, err := tr.Transcribe(ctx, wav); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Transcribe error = %v, want context.Canceled", err)
+	}
+}
+
+// TestNativeTranscriberIntegration exercises the real CGO path end-to-end: it
+// synthesizes speech with macOS `say`, then transcribes it. Skipped when the
+// model or `say` is unavailable.
+func TestNativeTranscriberIntegration(t *testing.T) {
+	model := nativeTestModel(t)
 
 	wav := filepath.Join(t.TempDir(), "speech.wav")
 	if err := exec.Command("say", "-o", wav, "--data-format=LEI16@16000", "the quick brown fox").Run(); err != nil {

@@ -16,9 +16,9 @@ type Transcriber interface {
 	Transcribe(ctx context.Context, wavPath string) (string, error)
 }
 
-// CLITranscriber shells out to the whisper.cpp command-line tool. It is the
-// quick-to-run backend; a CGO-linked backend can replace it behind this same
-// interface without changing callers.
+// CLITranscriber shells out to the whisper.cpp command-line tool.
+// For in-process transcription with model reuse, see NativeTranscriber
+// (build tag "whisper_cgo").
 type CLITranscriber struct {
 	Binary   string // whisper.cpp CLI; defaults to "whisper-cli"
 	Model    string // path to a ggml model; required
@@ -34,15 +34,24 @@ func (t *CLITranscriber) Transcribe(ctx context.Context, wavPath string) (string
 	if t.Model == "" {
 		return "", errors.New("gowhisper: model path is required")
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	// whisper.cpp writes the transcript to <outBase>.txt; reading that file is
 	// more stable across versions than parsing stdout.
 	outBase := wavPath + ".out"
 	txtPath := outBase + ".txt"
+	// Remove the transcript file on every path, including a failed or
+	// cancelled run that left a partial file behind.
+	defer os.Remove(txtPath)
 
 	cmd := exec.CommandContext(ctx, t.binary(), t.args(wavPath, outBase)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return "", ctxErr
+		}
 		return "", fmt.Errorf("gowhisper: whisper-cli failed: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 
@@ -50,7 +59,6 @@ func (t *CLITranscriber) Transcribe(ctx context.Context, wavPath string) (string
 	if err != nil {
 		return "", fmt.Errorf("gowhisper: read transcript: %w", err)
 	}
-	os.Remove(txtPath)
 	return normalizeTranscript(string(data)), nil
 }
 
